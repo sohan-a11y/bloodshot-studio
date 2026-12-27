@@ -1,0 +1,130 @@
+/// Obsidian Forge. A turned obsidian vessel with brushed gold rings, sculpted studio lighting, and 120 BPM harmonic audio.
+namespace bloodshot.obsidian_forge
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv fn p(radius: f32, height: f32) -> bloodshot.Profile3D { bloodshot.profile3d(radius, height) }
+priv fn clock() -> bloodshot.BeatGrid { bloodshot.BeatGrid.new(120.0) }
+
+priv const RIM: bloodshot.Profile3D = bloodshot.Profile3D { radius: 0.96, height: 1.52 }
+
+priv fn vessel() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe([
+        p(0.0, 0.05), p(0.52, 0.05), p(0.56, 0.01), p(0.58, 0.0)
+        p(0.64, 0.0), p(0.65, 0.03), p(0.62, 0.14), p(0.54, 0.30)
+        p(0.58, 0.52), p(0.74, 0.78), p(0.90, 1.04), p(0.98, 1.30)
+        RIM, p(0.955, 1.535), p(0.94, 1.545), p(0.92, 1.542)
+        p(0.905, 1.53), p(0.895, 1.50), p(0.85, 1.24), p(0.76, 0.98)
+        p(0.64, 0.72), p(0.50, 0.48), p(0.36, 0.28), p(0.18, 0.20), p(0.0, 0.19)
+    ], 144)
+}
+
+@derive(Copy)
+pub struct StageRig {
+    priv vessel: bloodshot.MeshId
+    priv base_ring: bloodshot.MeshId
+    priv halo_ring: bloodshot.MeshId
+    priv sweep: bloodshot.MeshId
+    priv card: bloodshot.MeshId
+}
+
+priv fn camera(t: f32) -> bloodshot.Camera3D {
+    let u = bloodshot.ease_at(
+        bloodshot.Ease.Bezier { x1: 0.34, y1: 0.0, x2: 0.22, y2: 1.0 },
+        ui.clamp01((t - 0.15) / 2.15)
+    )
+    let eye = v(-2.15 + 3.85 * u, 1.45 + 1.55 * u, 5.65 - 1.35 * u)
+    let aim = v(0.0, 0.72 + 0.14 * u, 0.0)
+    let forward = aim.sub(eye).unit()
+    let radial = v(eye.x, 0.0, eye.z).unit()
+    let lip = radial.mul(0.94).add(v(0.0, 1.52, 0.0))
+    let distance = lip.sub(eye).dot(forward)
+    bloodshot.Camera3D.photograph(eye, aim, distance, 0.24, 0.49, 5.6)
+}
+
+priv fn expose(r: StageRig, t: f32, mut s: bloodshot.Scene3D, open: bloodshot.Camera3D, close: bloodshot.Camera3D) {
+    let pulse = bloodshot.ease_at(
+        bloodshot.Ease.Bezier { x1: 0.25, y1: 0.0, x2: 0.25, y2: 1.0 },
+        ui.clamp01(t / 2.5)
+    )
+    s.begin_shutter(open, close, bloodshot.Trace3D {
+        spp: 16u32, bounces: 4u32, sample_key: .Some(409u64)
+        denoise_passes: 2u32, coverage_filter: 0.62
+        environment: v(0.022, 0.028, 0.038), exposure: 1.22
+    })
+    let obsidian = bloodshot.Material3D {
+        albedo: v(0.032, 0.038, 0.052), roughness: 0.24, base_ior: 1.52
+        clearcoat: 0.78, coat_roughness: 0.14, coat_ior: 1.54
+    }
+    let gold = bloodshot.Material3D {
+        albedo: v(0.92, 0.66, 0.20), metallic: 1.0, roughness: 0.17
+    }
+    let matte = bloodshot.Material3D {
+        albedo: v(0.018, 0.022, 0.032), roughness: 0.74
+    }
+    s.instance(r.vessel, bloodshot.Transform3D {}, obsidian)
+    s.instance(r.base_ring, bloodshot.Transform3D.at(v(0.0, 0.055, 0.0)), gold)
+    s.instance(r.halo_ring, bloodshot.Transform3D.at(v(0.0, 1.12 + 0.16 * pulse, 0.0)), gold)
+    s.instance(r.sweep, bloodshot.Transform3D {}, matte)
+
+    let up = v(0.0, 1.0, 0.0)
+    let target = v(0.0, 0.85, 0.0)
+    // Warm amber key light sweeping softly across the obsidian glaze
+    s.area_light(r.card, v(-3.1 + 1.2 * pulse, 4.2, 2.5), target, up, 3.1, 3.9, v(185.0, 138.0, 92.0))
+    // Cool cyan-steel rim light separating the silhouette
+    s.area_light(r.card, v(3.0, 3.5, -1.35), target, up, 0.95, 3.6, v(78.0, 128.0, 175.0))
+}
+
+impl bloodshot.Painter for StageRig {
+    fn draw(r: StageRig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("obsidian forge", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let t = bloodshot.secs(sample.t_ns)
+            let open = camera(t)
+            let close = camera(t + stage.shutter_s)
+            expose(r, t, mut stage.scene3d, open, close)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.06, bloom_threshold: 1.35, bloom_intensity: 0.055
+                bloom_radius_px: 20.0, vignette: 0.18
+            })
+        }
+    }
+}
+
+pub fn obsidian_forge_scene() -> bloodshot.Scene<StageRig> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let rig = StageRig {
+        vessel: g.add(vessel())
+        base_ring: g.add(bloodshot.Mesh3D.ring(0.64, 0.69, 0.045, 0.008, 144))
+        halo_ring: g.add(bloodshot.Mesh3D.ring(1.06, 1.11, 0.032, 0.006, 144))
+        sweep: g.add(bloodshot.Mesh3D.cyclorama(30.0, 10.0, -8.0, 3.6, 12.0))
+        card: g.add(bloodshot.Mesh3D.panel())
+    }
+    let clk = clock()
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Foot")
+    seq.seek(clk.beat_ns(1))
+    let _ = seq.beat("Sweep")
+    seq.seek(clk.beat_ns(3))
+    let _ = seq.beat("Crest")
+    seq.seek(clk.beat_ns(5))
+
+    let track = audio.sfx.Track.new(clk.beat_ns(5), 48000u32)
+    track.add_harmonic_tick(clk.beat_s(1), 330.0, -0.30, -16.0)
+    track.add_anticipation_riser(clk.beat_s(3), 0.35, -22.0)
+    track.add_harmonic_tick(clk.beat_s(3), 528.0, 0.25, -9.0)
+    let path = "target/obsidian_forge.wav"
+    bloodshot.write_wav_i16(path, track.master_clean(-21.5, -2.5))?
+
+    bloodshot.Scene<StageRig> {
+        title: "Obsidian Forge", duration_ns: clk.beat_ns(5), rig: move rig, geometry: move g
+        spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?
+        audio: [bloodshot.AudioClip.single(path)]
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        try { bloodshot.run_cli(obsidian_forge_scene()?) } catch {
+            e => { std.sys.Stdio.eprintln("Obsidian Forge: ${e.detail}"); 1u8 }
+        }
+    }
+}
