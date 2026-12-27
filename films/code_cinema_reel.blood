@@ -1,0 +1,349 @@
+/// Code Cinema Reel. A 48-second 9:16 vertical Instagram Reel with 6 kinetic acts and a 120 BPM D-minor synthesized score.
+/// Designed for 540 x 960 points (1080 x 1920 pixels at 2x).
+namespace bloodshot.code_cinema_reel
+
+priv const W: f32 = 540.0
+priv const H: f32 = 960.0
+priv const CX: f32 = 270.0
+priv const MARGIN: f32 = 42.0
+priv const CARD_W: f32 = 456.0
+
+priv const BG: ui.Color = ui.Color.srgb(11u8, 13u8, 18u8, 1.0)
+priv const CARD: ui.Color = ui.Color.srgb(20u8, 25u8, 36u8, 1.0)
+priv const CARD2: ui.Color = ui.Color.srgb(28u8, 35u8, 50u8, 1.0)
+priv const LINE: ui.Color = ui.Color.srgb(52u8, 62u8, 82u8, 1.0)
+priv const MUTED: ui.Color = ui.Color.srgb(142u8, 154u8, 176u8, 1.0)
+priv const PAPER: ui.Color = ui.Color.srgb(245u8, 241u8, 228u8, 1.0)
+priv const AMBER: ui.Color = ui.Color.srgb(255u8, 151u8, 76u8, 1.0)
+priv const CYAN: ui.Color = ui.Color.srgb(76u8, 201u8, 240u8, 1.0)
+priv const MINT: ui.Color = ui.Color.srgb(52u8, 211u8, 153u8, 1.0)
+priv const CORAL: ui.Color = ui.Color.srgb(248u8, 113u8, 113u8, 1.0)
+
+priv fn clock() -> bloodshot.BeatGrid { bloodshot.BeatGrid.new(120.0) }
+
+priv fn ease_out(u: f32) -> f32 {
+    bloodshot.ease_at(bloodshot.Ease.Bezier { x1: 0.18, y1: 0.0, x2: 0.16, y2: 1.0 }, ui.clamp01(u))
+}
+
+priv fn panel(mut v: ui.View<bloodshot.PreviewMsg>, key: str, x: f32, y: f32, w: f32, h: f32, r: f32, fill: ui.Color) {
+    let _ = bloodshot.draw_panel_spec(mut v, key, ui.Rect.new(x, y, w, h), bloodshot.PanelSpec { radius: r, fill })
+}
+
+priv fn disc(mut v: ui.View<bloodshot.PreviewMsg>, key: str, cx: f32, cy: f32, r: f32, fill: ui.Color) {
+    panel(mut v, key, cx - r, cy - r, 2.0 * r, 2.0 * r, r, fill)
+}
+
+priv fn txt_c(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, text: str, y: f32, size: f32, face: ui.FontFace, ink: ui.Color) {
+    let style = bloodshot.TypeStyle.new(size, face, ink)
+    let x = CX - style.width(text) * 0.5
+    bloodshot.draw_text_spec(mut v, mut stage, key, text, bloodshot.TextSpec { x, y, size_pt: size, face, ink })
+}
+
+priv fn txt_l(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, text: str, x: f32, y: f32, size: f32, face: ui.FontFace, ink: ui.Color) {
+    bloodshot.draw_text_spec(mut v, mut stage, key, text, bloodshot.TextSpec { x, y, size_pt: size, face, ink })
+}
+
+priv fn draw_act1_hook(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, local_s: f32, pulse: f32) {
+    let p_in = ease_out(local_s / 0.55)
+    let strike = ease_out((local_s - 2.0) / 0.45)
+    let reveal = ease_out((local_s - 3.0) / 0.55)
+    let sub = ease_out((local_s - 4.4) / 0.50)
+
+    // Subtle ambient top badge
+    panel(mut v, "a1_pill", CX - 105.0, 126.0, 210.0, 32.0, 16.0, CARD)
+    txt_c(mut v, mut stage, "a1_tag", "CODE-FIRST FILM STUDIO", 135.0, 11.5, ui.FACE_SEMIBOLD, AMBER)
+
+    // Old stack card (struck through at 2.0s)
+    let old_y = 215.0 + (1.0 - p_in) * 28.0
+    let old_col = bloodshot.mix_color(PAPER, MUTED, strike * 0.78)
+    txt_c(mut v, mut stage, "a1_h1", "5 VIDEO APPS", old_y, 46.0, ui.FACE_SEMIBOLD, old_col)
+    if strike > 0.01 {
+        let sw = 336.0 * strike
+        panel(mut v, "a1_strike", CX - sw * 0.5, old_y + 24.0, sw, 5.0, 2.5, CORAL)
+    }
+
+    // Center hero reveal: 1 BINARY / 5 MB
+    if reveal > 0.01 {
+        let cy = 485.0
+        let ring_r = 128.0 * reveal + pulse * 6.0
+        disc(mut v, "a1_ring_o", CX, cy, ring_r, bloodshot.mix_color(CARD2, AMBER, 0.25 + 0.35 * pulse))
+        disc(mut v, "a1_ring_i", CX, cy, ring_r - 5.0, BG)
+        let inner_r = 104.0 * reveal
+        disc(mut v, "a1_core", CX, cy, inner_r, CARD)
+        txt_c(mut v, mut stage, "a1_num", "5 MB", cy - 36.0, 56.0, ui.FACE_SEMIBOLD, PAPER)
+        txt_c(mut v, mut stage, "a1_bin", "NATIVE BINARY", cy + 28.0, 15.0, ui.FACE_MEDIUM, CYAN)
+    }
+
+    if sub > 0.01 {
+        let sy = 690.0 + (1.0 - sub) * 22.0
+        txt_c(mut v, mut stage, "a1_s1", "ZERO TIMELINES. ZERO GUIS.", sy, 18.0, ui.FACE_SEMIBOLD, PAPER)
+        txt_c(mut v, mut stage, "a1_s2", "JUST COMPILED BLOOD CODE.", sy + 32.0, 15.0, ui.FACE_MEDIUM, MUTED)
+    }
+}
+
+priv fn draw_act2_pipeline(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, local_s: f32) {
+    txt_c(mut v, mut stage, "a2_tag", "ACT 02 · UNIFIED ENGINE", 122.0, 12.0, ui.FACE_SEMIBOLD, CYAN)
+    txt_c(mut v, mut stage, "a2_h1", "ONE SIGNAL CHAIN", 150.0, 34.0, ui.FACE_SEMIBOLD, PAPER)
+
+    let spine_x = 112.0
+    let y0 = 260.0
+    let dy = 114.0
+    panel(mut v, "a2_spine", spine_x - 2.0, y0, 4.0, dy * 4.0, 2.0, LINE)
+
+    let prog = ui.clamp01((local_s - 0.5) / 6.2)
+    let sig_y = y0 + dy * 4.0 * ease_out(prog)
+    panel(mut v, "a2_fill", spine_x - 2.0, y0, 4.0, sig_y - y0, 2.0, AMBER)
+
+    let labels: [str; 5] = ["3D MESH & SDF", "OPENPBR SHADING", "PATH TRACING", "120 BPM BEATGRID", "H.264 MP4 EXPORT"]
+    let subs: [str; 5] = ["Lathes, splines, sparse 1024^3", "Clearcoat, metal, subsurface", "Physical camera + motion blur", "Picture & synth on one clock", "BS.1770-4 mastered delivery"]
+
+    for i in 0..5 {
+        let ny = y0 + dy * i.to_f32()
+        let hit_t = 0.5 + i.to_f32() * 1.35
+        let lit = ease_out((local_s - hit_t) / 0.35)
+        let card_col = bloodshot.mix_color(CARD, CARD2, lit)
+        let accent = if i % 2 == 0 { AMBER } else { CYAN }
+        let ring_col = bloodshot.mix_color(LINE, accent, lit)
+
+        panel(mut v, "a2_card$i", 162.0, ny - 36.0, 336.0, 72.0, 14.0, card_col)
+        panel(mut v, "a2_bar$i", 162.0, ny - 36.0, 5.0, 72.0, 2.5, ring_col)
+        disc(mut v, "a2_no$i", spine_x, ny, 20.0, ring_col)
+        disc(mut v, "a2_ni$i", spine_x, ny, 14.0, BG)
+        disc(mut v, "a2_nc$i", spine_x, ny, 7.0, bloodshot.mix_color(LINE, PAPER, lit))
+
+        txt_l(mut v, mut stage, "a2_lt$i", labels[i], 184.0, ny - 20.0, 17.0, ui.FACE_SEMIBOLD, bloodshot.mix_color(MUTED, PAPER, lit))
+        txt_l(mut v, mut stage, "a2_ls$i", subs[i], 184.0, ny + 6.0, 12.5, ui.FACE_MEDIUM, MUTED)
+    }
+    disc(mut v, "a2_pkt", spine_x, sig_y, 10.0, PAPER)
+}
+
+priv fn draw_act3_deterministic(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, local_s: f32) {
+    txt_c(mut v, mut stage, "a3_tag", "ACT 03 · PURE FUNCTION", 122.0, 12.0, ui.FACE_SEMIBOLD, MINT)
+    txt_c(mut v, mut stage, "a3_h1", "f(t_ns) -> Frame", 154.0, 34.0, ui.FACE_SEMIBOLD, PAPER)
+    txt_c(mut v, mut stage, "a3_sub", "EVERY FRAME RENDERS INDEPENDENTLY", 204.0, 13.0, ui.FACE_MEDIUM, MUTED)
+
+    // 3x4 parallel chunk grid lighting up in wave order
+    let gx0 = 64.0
+    let gy0 = 268.0
+    let cell_w = 128.0
+    let cell_h = 92.0
+    let gap = 14.0
+
+    for idx in 0..12 {
+        let col = idx % 3
+        let row = idx / 3
+        let x = gx0 + col.to_f32() * (cell_w + gap)
+        let y = gy0 + row.to_f32() * (cell_h + gap)
+        let start = 0.4 + idx.to_f32() * 0.42
+        let u = ease_out((local_s - start) / 0.45)
+        let fill = bloodshot.mix_color(CARD, CARD2, u)
+        let bar_col = if idx % 3 == 0 { AMBER } else if idx % 3 == 1 { CYAN } else { MINT }
+
+        panel(mut v, "a3_c$idx", x, y, cell_w, cell_h, 12.0, fill)
+        panel(mut v, "a3_p$idx", x + 12.0, y + 66.0, (cell_w - 24.0) * u, 8.0, 4.0, bar_col)
+        let chunk_n = idx + 1
+        txt_l(mut v, mut stage, "a3_t$idx", "CHUNK $chunk_n", x + 14.0, y + 16.0, 12.0, ui.FACE_SEMIBOLD, bloodshot.mix_color(MUTED, PAPER, u))
+        let st = if u > 0.92 { "DONE" } else { "TRACE" }
+        txt_l(mut v, mut stage, "a3_s$idx", st, x + 14.0, y + 38.0, 11.0, ui.FACE_MEDIUM, bloodshot.mix_color(MUTED, bar_col, u))
+    }
+
+    let badge = ease_out((local_s - 5.2) / 0.6)
+    if badge > 0.01 {
+        panel(mut v, "a3_box", MARGIN, 718.0, CARD_W, 88.0, 16.0, CARD)
+        txt_c(mut v, mut stage, "a3_b1", "100% BIT-EXACT DETERMINISM", 738.0, 18.0, ui.FACE_SEMIBOLD, MINT)
+        txt_c(mut v, mut stage, "a3_b2", "Split across 12 runners -> identical pixels", 768.0, 13.5, ui.FACE_MEDIUM, MUTED)
+    }
+}
+
+priv fn draw_act4_beatgrid(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, local_s: f32, beat_idx: i32, pulse: f32) {
+    txt_c(mut v, mut stage, "a4_tag", "ACT 04 · AUDIO + VIDEO LOCK", 122.0, 12.0, ui.FACE_SEMIBOLD, AMBER)
+    txt_c(mut v, mut stage, "a4_h1", "ONE BEAT GRID", 152.0, 38.0, ui.FACE_SEMIBOLD, PAPER)
+
+    // Central pulsing clock ring
+    let cy = 372.0
+    let r_outer = 112.0 + pulse * 14.0
+    disc(mut v, "a4_ro", CX, cy, r_outer, bloodshot.mix_color(CARD2, CYAN, 0.35 + 0.55 * pulse))
+    disc(mut v, "a4_ri", CX, cy, r_outer - 5.0, BG)
+    disc(mut v, "a4_rc", CX, cy, 88.0, CARD)
+    txt_c(mut v, mut stage, "a4_bpm", "120", cy - 32.0, 52.0, ui.FACE_SEMIBOLD, PAPER)
+    txt_c(mut v, mut stage, "a4_lbl", "BPM · D MINOR", cy + 28.0, 13.0, ui.FACE_SEMIBOLD, AMBER)
+
+    // 16-bar beat-synced equalizer
+    let eq_y = 668.0
+    let bar_w = 18.0
+    let gap = 9.0
+    let total_w = 16.0 * bar_w + 15.0 * gap
+    let x0 = CX - total_w * 0.5
+
+    for i in 0..16 {
+        let bx = x0 + i.to_f32() * (bar_w + gap)
+        let active = (beat_idx % 16) == i
+        let wave = ((i * 5 + beat_idx * 3) % 7).to_f32() / 6.0
+        let h = 28.0 + wave * 82.0 + (if active { 56.0 } else { 0.0 }) + pulse * 34.0
+        let col = if active { PAPER } else if i % 2 == 0 { AMBER } else { CYAN }
+        panel(mut v, "a4_eq$i", bx, eq_y - h, bar_w, h, 6.0, bloodshot.mix_color(CARD2, col, 0.45 + 0.55 * pulse))
+    }
+
+    panel(mut v, "a4_foot", MARGIN, 718.0, CARD_W, 86.0, 16.0, CARD)
+    txt_c(mut v, mut stage, "a4_f1", "DRUMS + FM PLUCK + FOLEY", 738.0, 16.5, ui.FACE_SEMIBOLD, PAPER)
+    txt_c(mut v, mut stage, "a4_f2", "Synthesized & BS.1770-4 mastered in Blood", 766.0, 13.0, ui.FACE_MEDIUM, MUTED)
+}
+
+priv fn draw_act5_compare(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, local_s: f32) {
+    txt_c(mut v, mut stage, "a5_tag", "ACT 05 · BY THE NUMBERS", 122.0, 12.0, ui.FACE_SEMIBOLD, CYAN)
+    txt_c(mut v, mut stage, "a5_h1", "STACK VS BINARY", 152.0, 34.0, ui.FACE_SEMIBOLD, PAPER)
+
+    let u1 = ease_out((local_s - 0.5) / 0.9)
+    let u2 = ease_out((local_s - 2.1) / 0.9)
+    let u3 = ease_out((local_s - 3.7) / 0.9)
+
+    // Metric 1: Footprint
+    panel(mut v, "a5_m1", MARGIN, 238.0, CARD_W, 152.0, 16.0, CARD)
+    txt_l(mut v, mut stage, "a5_m1t", "TOOLCHAIN FOOTPRINT", 66.0, 258.0, 13.0, ui.FACE_SEMIBOLD, MUTED)
+    panel(mut v, "a5_b1a", 66.0, 294.0, 380.0 * u1, 24.0, 6.0, CORAL)
+    txt_l(mut v, mut stage, "a5_l1a", "Traditional 5-App Suite (~12 GB)", 66.0, 298.0, 11.5, ui.FACE_SEMIBOLD, BG)
+    panel(mut v, "a5_b1b", 66.0, 336.0, 34.0 + 36.0 * u1, 24.0, 6.0, MINT)
+    txt_l(mut v, mut stage, "a5_l1b", "Bloodshot Film (~5 MB)", 150.0, 340.0, 13.0, ui.FACE_SEMIBOLD, MINT)
+
+    // Metric 2: Frame Verification
+    panel(mut v, "a5_m2", MARGIN, 414.0, CARD_W, 152.0, 16.0, CARD)
+    txt_l(mut v, mut stage, "a5_m2t", "PRE-RENDER QA CHECK", 66.0, 434.0, 13.0, ui.FACE_SEMIBOLD, MUTED)
+    panel(mut v, "a5_b2a", 66.0, 470.0, 360.0 * u2, 24.0, 6.0, LINE)
+    txt_l(mut v, mut stage, "a5_l2a", "Manual Scrubbing (Minutes)", 74.0, 474.0, 11.5, ui.FACE_SEMIBOLD, PAPER)
+    panel(mut v, "a5_b2b", 66.0, 512.0, 42.0 + 30.0 * u2, 24.0, 6.0, AMBER)
+    txt_l(mut v, mut stage, "a5_l2b", "CPU Layout Lint (Milliseconds)", 150.0, 516.0, 13.0, ui.FACE_SEMIBOLD, AMBER)
+
+    // Metric 3: Agent Workflow
+    panel(mut v, "a5_m3", MARGIN, 590.0, CARD_W, 152.0, 16.0, CARD)
+    txt_l(mut v, mut stage, "a5_m3t", "AI AGENT COMPATIBILITY", 66.0, 610.0, 13.0, ui.FACE_SEMIBOLD, MUTED)
+    panel(mut v, "a5_b3a", 66.0, 646.0, 120.0 * u3, 24.0, 6.0, LINE)
+    txt_l(mut v, mut stage, "a5_l3a", "GUI Clicks", 74.0, 650.0, 11.5, ui.FACE_SEMIBOLD, PAPER)
+    panel(mut v, "a5_b3b", 66.0, 688.0, 396.0 * u3, 24.0, 6.0, CYAN)
+    txt_l(mut v, mut stage, "a5_l3b", "Git-Diffable Pure Code (100%)", 76.0, 692.0, 12.0, ui.FACE_SEMIBOLD, BG)
+}
+
+priv fn draw_act6_outro(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, local_s: f32, pulse: f32) {
+    let u1 = ease_out(local_s / 0.65)
+    let u2 = ease_out((local_s - 1.4) / 0.65)
+    let u3 = ease_out((local_s - 2.8) / 0.65)
+    let u4 = ease_out((local_s - 4.2) / 0.70)
+
+    let cy = 435.0
+    disc(mut v, "a6_g1", CX, cy, 168.0 * u1 + pulse * 8.0, bloodshot.mix_color(BG, CARD, 0.85))
+    disc(mut v, "a6_g2", CX, cy, 132.0 * u1, bloodshot.mix_color(CARD, AMBER, 0.14 + 0.18 * pulse))
+    disc(mut v, "a6_g3", CX, cy, 124.0 * u1, BG)
+
+    if u1 > 0.01 {
+        txt_c(mut v, mut stage, "a6_l1", "THIS ENTIRE REEL", 334.0 + (1.0 - u1) * 18.0, 24.0, ui.FACE_MEDIUM, MUTED)
+    }
+    if u2 > 0.01 {
+        txt_c(mut v, mut stage, "a6_l2", "WAS COMPILED", 388.0 + (1.0 - u2) * 18.0, 42.0, ui.FACE_SEMIBOLD, PAPER)
+    }
+    if u3 > 0.01 {
+        txt_c(mut v, mut stage, "a6_l3", "FROM 1 FILE OF CODE", 454.0 + (1.0 - u3) * 18.0, 28.0, ui.FACE_SEMIBOLD, AMBER)
+    }
+    if u4 > 0.01 {
+        panel(mut v, "a6_cta", CX - 155.0, 648.0, 310.0, 64.0, 32.0, bloodshot.mix_color(CARD2, CYAN, 0.22))
+        txt_c(mut v, mut stage, "a6_c1", "anomalyco/bloodshot", 666.0, 18.0, ui.FACE_SEMIBOLD, PAPER)
+        txt_c(mut v, mut stage, "a6_c2", "MIT OPEN SOURCE · BLOOD 0.0.23", 734.0, 12.5, ui.FACE_MEDIUM, MUTED)
+    }
+}
+
+@derive(Copy)
+pub struct ReelRig { pub ready: bool }
+
+impl bloodshot.Painter for ReelRig {
+    fn draw(_r: ReelRig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let t_s = bloodshot.secs(sample.t_ns)
+        let beat_f = t_s * 2.0
+        let beat_idx = beat_f.to_i32()
+        let beat_frac = beat_f - beat_idx.to_f32()
+        let pulse = ui.clamp01(1.0 - beat_frac * 2.6)
+
+        let root_st = v.style(ui.Style { bg: .Some(BG) })
+        v.stack("reel", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade.apple_dark())
+
+            // Top progress timeline bar (0 -> 48s)
+            panel(mut v, "prog_bg", MARGIN, 62.0, CARD_W, 4.0, 2.0, CARD2)
+            panel(mut v, "prog_fg", MARGIN, 62.0, CARD_W * ui.clamp01(t_s / 48.0), 4.0, 2.0, AMBER)
+
+            // Bottom subtle footer marker
+            panel(mut v, "foot_line", MARGIN, 868.0, CARD_W, 1.5, 0.75, CARD2)
+            txt_l(mut v, mut stage, "foot_l", "BLOODSHOT · 1080x1920", MARGIN, 882.0, 11.0, ui.FACE_MEDIUM, MUTED)
+            let act_num = if t_s < 8.0 { 1 } else if t_s < 16.0 { 2 } else if t_s < 24.0 { 3 } else if t_s < 32.0 { 4 } else if t_s < 40.0 { 5 } else { 6 }
+            txt_l(mut v, mut stage, "foot_r", "ACT 0$act_num / 06", 418.0, 882.0, 11.0, ui.FACE_SEMIBOLD, AMBER)
+
+            if t_s < 8.0 {
+                draw_act1_hook(mut v, mut stage, t_s, pulse)
+            } else if t_s < 16.0 {
+                draw_act2_pipeline(mut v, mut stage, t_s - 8.0)
+            } else if t_s < 24.0 {
+                draw_act3_deterministic(mut v, mut stage, t_s - 16.0)
+            } else if t_s < 32.0 {
+                draw_act4_beatgrid(mut v, mut stage, t_s - 24.0, beat_idx, pulse)
+            } else if t_s < 40.0 {
+                draw_act5_compare(mut v, mut stage, t_s - 32.0)
+            } else {
+                draw_act6_outro(mut v, mut stage, t_s - 40.0, pulse)
+            }
+        }
+    }
+}
+
+priv fn build_score() -> audio.Buffer {
+    let score = audio.Score.new(audio.Groove.straight(120.0), audio.Key.d_minor(), bloodshot.ms(48000))
+    // Driving kick groove across all 24 bars
+    score.drums(audio.Rack.braun_kit(), .Kick, 1u32, 24u32, "x...x...x...x...", "8...6...7...6...")
+    // Melodic FM pluck progression evolving across acts
+    score.pluck(audio.Rack.glass_fm_pluck(), 1u32, 8u32, "1...3...5...3...", "7...5...6...5...", 4)
+    score.pluck(audio.Rack.glass_fm_pluck(), 9u32, 16u32, "1.5.3.5.6...5...", "7.5.6.5.7...6...", 4)
+    score.pluck(audio.Rack.glass_fm_pluck(), 17u32, 24u32, "1...5...8...7...", "8...6...7...5...", 4)
+    score.bounce_raw(audio.KitBank.empty())
+}
+
+pub fn code_cinema_reel_scene() -> bloodshot.Scene<ReelRig> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    let dur = bloodshot.ms(48000)
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Hook")
+    seq.seek(bloodshot.ms(8000))
+    let _ = seq.beat("Pipeline")
+    seq.seek(bloodshot.ms(16000))
+    let _ = seq.beat("Deterministic")
+    seq.seek(bloodshot.ms(24000))
+    let _ = seq.beat("BeatGrid")
+    seq.seek(bloodshot.ms(32000))
+    let _ = seq.beat("Compare")
+    seq.seek(bloodshot.ms(40000))
+    let _ = seq.beat("Outro")
+    seq.seek(dur)
+
+    let mix = bloodshot.MixGraph.new(dur, 48000u32)
+    mix.add_music(build_score(), 0, 0, dur, -4.5)
+    // Beat-synced risers & transition ticks at every act boundary
+    for act in 1..6 {
+        let hit_s = act.to_f64() * 8.0
+        mix.foley.add_anticipation_riser(hit_s, 0.45, -18.0)
+        mix.foley.add_harmonic_tick(hit_s, 660.0, 0.25, -9.0)
+    }
+    mix.foley.add_harmonic_tick(2.0, 440.0, -0.25, -10.0)
+    mix.foley.add_harmonic_tick(3.0, 587.3, 0.25, -8.5)
+    let bounced = mix.bounce_report()
+    let path = "target/code_cinema_reel.wav"
+    bloodshot.write_wav_i16(path, bounced.buffer)?
+
+    bloodshot.Scene<ReelRig> {
+        title: "Code Cinema Reel", duration_ns: dur, tl: seq.compile_timeline()?
+        spec: bloodshot.CanvasSpec { shutter_samples: bloodshot.SubSamples(4u8), ..bloodshot.CanvasSpec.hd1080p60() }
+        rig: ReelRig { ready: true }
+        auto_glide: true, audio: [bloodshot.AudioClip.single(path)]
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        try { bloodshot.run_cli(code_cinema_reel_scene()?) } catch {
+            e => { std.sys.Stdio.eprintln("Code Cinema Reel: ${e.detail}"); 1u8 }
+        }
+    }
+}
